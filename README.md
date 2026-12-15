@@ -9,6 +9,10 @@ Lossless, validating exporter for JEOL SEM-EDS sessions recorded with Analysis S
 It writes open formats (EMSA/MAS `.msa`, CSV, TIFF, JSON) and then checks its own work. It stops when a
 file contains something it does not understand, instead of guessing.
 
+**Try it in the browser:** [JEOL SP3 Export](https://huggingface.co/spaces/nikidimitrow/jeol-sp3-export) on Hugging
+Face converts a ZIP of one session folder. Uploads go to a public server, so run the program on your own
+computer for data you may not share.
+
 **Background**
 
 - Format description, with a small synthetic `.SP3` file and its generator:
