@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.2 (2026-12-15)
+
+- A point label, view, project, operator, instrument, folder or file name with characters outside ASCII (for example
+  Japanese) no longer stops the export. Before, the run ended with exit code 2 and an unclear `UnicodeEncodeError`,
+  and left an incomplete output folder.
+- The `.msa` format is ASCII, so such characters are written there as escapes, for example `\u70b9` for `点`. The
+  original text is kept in `metadata.json`, in the record trees and in the output file names.
+- Not changed: text in the `.asw` and `.SP3` files must be UTF-8 or Shift-JIS (see "Limits" in the README).
+- Exports of sessions with ASCII names are unchanged, apart from the version string.
+
 ## 1.1.1 (2026-12-15)
 
 **Security fix. Do not use 1.1.0 on files you did not record yourself.**

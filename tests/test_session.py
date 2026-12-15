@@ -266,6 +266,46 @@ def test_ordinary_labels_still_work(run, session, label):
     assert (r.out / f"P{label}_S1.msa").stat().st_size > 0 and (r.out / f"P{label}_S1.csv").stat().st_size > 0
 
 
+def msa_fields(path):
+    """Header of an .msa file as {keyword: value}; fails if a byte is not ASCII."""
+    head = path.read_bytes().decode("ascii").split("#SPECTRUM")[0]
+    return {k.strip("# "): v for k, _, v in (ln.partition(": ") for ln in head.splitlines())}
+
+
+def test_names_that_are_not_ascii(run, session):
+    """.msa is an ASCII format: other characters are escaped there and kept as they are everywhere else."""
+    folder, label, operator = "試料1\\視野1", "точка 1", "山田"
+    (session / "SampleA" / "ViewA").rename(session / "SampleA" / "視野1")
+    (session / "SampleA").rename(session / "試料1")
+    (session / "試料1" / "視野1" / "S1.SP3").write_bytes(syn.build_sp3("S1.SP3", operator=operator))
+    (session / "synthetic.asw").write_bytes(
+        syn.build_asw(labels={"S1.SP3": label}, project="鉱石", view_name="視野1", folder=folder))
+    r = run(syn.expectations())
+    assert r.code == 0 and r.names("FAIL") == []
+
+    f = msa_fields(r.out / f"P{label}_S1.msa")
+    assert f["POINT"] == r"\u0442\u043e\u0447\u043a\u0430 1" and f["OWNER"] == r"\u5c71\u7530"
+    assert f["TITLE"].startswith(r"\u9271\u77f3 \u8996\u91ce1 point \u0442")
+    assert msa_fields(r.out / "P002_S2.msa")["TITLE"] == r"\u9271\u77f3 \u8996\u91ce1 point 002 (S2.SP3)"
+    assert (r.out / f"P{label}_S1.csv").stat().st_size > 0
+
+    assert r.meta["points"][0]["memo"] == label and r.meta["points"][0]["file"] == "試料1/視野1/S1.SP3"
+    assert r.meta["spectra"]["S1.SP3"]["operator"] == operator
+    assert label in r.report
+
+
+@pytest.mark.parametrize("text, limit, expected", [
+    ("SYN ViewA point 001 (S1.SP3)", None, "SYN ViewA point 001 (S1.SP3)"),
+    ("a" * 70, 64, "a" * 64),
+    ("10 \u00b5m", None, r"10 \xb5m"),
+    ("ab\u8996c", 8, r"ab\u8996"),
+    ("ab\u8996c", 7, "ab"),                                   # no half escape at the cut
+    ("\U00020bb7", None, r"\U00020bb7"),
+])
+def test_ascii_text(text, limit, expected):
+    assert ex.ascii_text(text, limit) == expected
+
+
 @pytest.mark.parametrize("labels", [None, {"S1.SP3": "A"}])
 def test_two_points_with_one_output_file_stop_before_writing(run, session, tmp_path, capsys, labels):
     (session / "synthetic.asw").write_bytes(syn.build_asw(files=("S1.SP3", "S1.SP3", "S2.SP3"), labels=labels))

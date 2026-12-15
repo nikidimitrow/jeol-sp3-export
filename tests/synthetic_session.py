@@ -52,7 +52,7 @@ def value_bytes(t, v):
     if t == CONTAINER:
         return b""
     if t == STR:
-        return v.encode("ascii") + b"\x00"
+        return v.encode("ascii" if v.isascii() else "shift_jis") + b"\x00"
     if t == BOOL:
         return bytes([bool(v)])
     if t in (I32_ARR, F32_ARR):
@@ -85,7 +85,7 @@ def count_rate(fname):
     return float(round(sum(counts(SPECTRA[fname][2])) / LIVE))
 
 
-def build_sp3(fname, coef_a=COEF_A, peak_shift_ch=0, rate_factor=1.0, voltage=KV):
+def build_sp3(fname, coef_a=COEF_A, peak_shift_ch=0, rate_factor=1.0, voltage=KV, operator="nobody"):
     memo, _, peaks, quant = SPECTRA[fname]
     raw, rate = counts(peaks), count_rate(fname) * rate_factor
     created = float((DATE - dt.date(1899, 12, 30)).days) + 0.5
@@ -97,7 +97,7 @@ def build_sp3(fname, coef_a=COEF_A, peak_shift_ch=0, rate_factor=1.0, voltage=KV
         rec("CoefA", F64, coef_a),
         rec("CoefB", F64, COEF_B),
         rec("Created", F64, created),
-        rec("Operator", STR, "nobody"),
+        rec("Operator", STR, operator),
         rec("Params", children=[
             rec("PARAMPAGE0", STR, "SEM", children=[
                 *(rec(k, F32, v) for k, v in (
@@ -136,8 +136,11 @@ def position_mm(units):
     return [ORIGIN[0] + units[0] * FOV_W / GRID[0], ORIGIN[1] + units[1] * FOV_H / GRID[1]]
 
 
-def build_asw(files=tuple(SPECTRA), fov_w=FOV_W, image_ref="\\SampleA\\ViewA\\image.BMP", labels=None):
+def build_asw(files=tuple(SPECTRA), fov_w=FOV_W, image_ref=None, labels=None, project="SYN", view_name="ViewA",
+              folder="SampleA\\ViewA"):
     """labels: {file: point label} to use instead of the ones in SPECTRA."""
+    image_ref = image_ref or f"\\{folder}\\image.BMP"
+
     def item(i, memo, mm, keyword, units, filename):
         return rec(str(i), children=[
             rec("Memo", STR, memo), rec("PositionMM", F32_ARR, mm), rec("Keyword", STR, keyword),
@@ -146,14 +149,14 @@ def build_asw(files=tuple(SPECTRA), fov_w=FOV_W, image_ref="\\SampleA\\ViewA\\im
     for i, f in enumerate(files, 1):
         memo, units, _, _ = SPECTRA[f]
         memo = (labels or {}).get(f, memo)
-        items.append(item(i, memo, position_mm(units) * 2, "EDS,", [*units, *units], f"\\SampleA\\ViewA\\{f}"))
+        items.append(item(i, memo, position_mm(units) * 2, "EDS,", [*units, *units], f"\\{folder}\\{f}"))
     centre = [ORIGIN[0] + FOV_W / 2, ORIGIN[1] + FOV_H / 2]
     view = rec("0", children=[
-        rec("Memo", STR, "ViewA"), rec("PositionMM", F32_ARR, centre + [0.0, 0.0]),
+        rec("Memo", STR, view_name), rec("PositionMM", F32_ARR, centre + [0.0, 0.0]),
         rec("2003PositionMM", F32_ARR, centre + [fov_w, FOV_H]), rec("Mag", I32, MAG), rec("ScanSize", F32, SCAN_MM),
         rec("WorkD", F32, WD), rec("Volt", F32, KV), rec("StageZ", F32, 9.0), rec("ViewData", children=items)])
     return rec("", marker=False, children=[
-        rec("FileType", STR, "Analysis Station"), rec("Memo", STR, "SYN"), rec("Version", I32, 2),
+        rec("FileType", STR, "Analysis Station"), rec("Memo", STR, project), rec("Version", I32, 2),
         rec("SampleInfo", children=[rec("0", children=[rec("Memo", STR, "SampleA"),
                                                        rec("ViewInfo", children=[view])])])])
 

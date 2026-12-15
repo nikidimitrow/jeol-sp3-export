@@ -50,6 +50,9 @@ python parse_jeol_sp3.py --input synthetic --out out --expect examples/expectati
 `metadata.json`, `report.txt`, the record trees and the `.msa` headers include operator, instrument and
 file names. Read them before you share an export.
 
+`.msa` is an ASCII format: other characters in a name are written there as escapes, for example `\u70b9` for `点`.
+`metadata.json` and the record trees keep the original text.
+
 | Exit code | Meaning |
 |---|---|
 | 0 | no mandatory check failed (look at the `SKIPPED` and `WARN` lines too) |
@@ -106,6 +109,9 @@ X-Ray Data Booklet, Table 1-2). Keep expectations for real data next to that dat
 
 - Only the first sample and view of a project are exported, and only point spectra (`.SP3`), not maps.
 - The image must be an uncompressed 8-bit greyscale BMP.
+- Text in the `.asw` and `.SP3` files is read as UTF-8 or Shift-JIS, as rosettasciio does. Text in another code page
+  (for example Windows Cyrillic) stops the run with exit code 2, or gives wrong characters if its bytes are also valid
+  Shift-JIS; the record trees still convert back to the original bytes.
 - The fix for rosettasciio is tied to version 0.16.0; with another version the run stops if the
   code to replace is not found.
 - Developed against files from a single instrument. No measured data is included here; the tests use

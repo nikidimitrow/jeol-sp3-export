@@ -70,7 +70,7 @@ import rsciio.jeol
 import rsciio.msa
 from rsciio.jeol import _api as jeol_api
 
-SCRIPT_VERSION = "1.1.1"
+SCRIPT_VERSION = "1.1.2"
 DIFF_NAME = "rsciio_parsejeol_value_node_fix.diff"
 TESTED_RSCIIO = "0.16.0"
 EXPECT_SCHEMA = "jeol-sp3-export/expect/1"
@@ -1006,14 +1006,29 @@ def label_peak(e, peaks):
 # --------------------------------------------------------------------------
 # Writers
 # --------------------------------------------------------------------------
+def ascii_text(text, limit=None) -> str:
+    r"""Text for an .msa header: the format is ASCII, so other characters become \xNN, \uNNNN or \UNNNNNNNN.
+
+    The result is cut after at most limit characters, but never inside an escape.
+    The original text stays in metadata.json and in the record trees.
+    """
+    out = ""
+    for c in str(text):
+        c = c.encode("ascii", "backslashreplace").decode("ascii")
+        if limit is not None and len(out) + len(c) > limit:
+            break
+        out += c
+    return out
+
+
 def write_msa(path: Path, counts, coef_a, coef_b, hdr: dict, user: dict):
     lines = []
 
-    def kw(k, v):
-        lines.append(f"#{k:<12}: {v}")
+    def kw(k, v, limit=None):
+        lines.append(f"#{k:<12}: {ascii_text(v, limit)}")
     kw("FORMAT", "EMSA/MAS Spectral Data File")
     kw("VERSION", "1.0")
-    kw("TITLE", hdr["title"][:64])
+    kw("TITLE", hdr["title"], 64)
     kw("DATE", hdr["date"])
     kw("TIME", hdr["time"])
     kw("OWNER", hdr["owner"])
@@ -1030,9 +1045,9 @@ def write_msa(path: Path, counts, coef_a, coef_b, hdr: dict, user: dict):
         if hdr.get(k) is not None:
             kw(k, hdr[k])
     for c in hdr.get("comments", []):
-        kw("COMMENT", c[:64])
+        kw("COMMENT", c, 64)
     for k, v in user.items():  # user-defined keywords: '##' prefix
-        lines.append(f"##{k:<11}: {v}")
+        lines.append(f"##{k:<11}: {ascii_text(v)}")
     kw("SPECTRUM", "Spectral Data Starts Here")
     lines.extend(f"{int(c)}," for c in counts)
     kw("ENDOFDATA", "")
