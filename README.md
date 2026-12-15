@@ -3,6 +3,9 @@
 Lossless, validating exporter for JEOL SEM-EDS sessions recorded with Analysis Station (JED-2300,
 "2003" record layout): one `.asw` project with its `.SP3` point spectra and `.BMP` image.
 
+> Use version 1.1.1 or newer. Version 1.1.0 can write outside the output folder on Windows when an `.asw` file
+> contains a crafted point label; see the [changelog](CHANGELOG.md).
+
 It writes open formats (EMSA/MAS `.msa`, CSV, TIFF, JSON) and then checks its own work. It stops when a
 file contains something it does not understand, instead of guessing.
 
@@ -51,12 +54,14 @@ file names. Read them before you share an export.
 |---|---|
 | 0 | no mandatory check failed (look at the `SKIPPED` and `WARN` lines too) |
 | 1 | at least one mandatory check failed |
-| 2 | an input could not be decoded or is missing, or the expectations file is invalid |
+| 2 | an input could not be decoded or is missing, a point label cannot be used in a file name, or the expectations file is invalid |
 
 ## Checks
 
 These always run:
 
+- output names are plain file names inside the output folder, valid on Windows, Linux and macOS, and all different;
+  this is checked before anything is written;
 - record grammar up to the last byte; unknown tags, markers or type codes stop the run with offset and hexdump;
 - tree → bytes and JSON → bytes give the original file;
 - the strict parser agrees with rosettasciio's parser (with the fix applied in memory only; the installed

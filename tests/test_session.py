@@ -240,6 +240,58 @@ def test_unusable_session_exits_2(run, session, defect):
     assert run().code == 2
 
 
+# Point labels are free text in the .asw file and become part of output file names.
+@pytest.mark.parametrize("label", [
+    "x\\..\\..\\ESCAPED", "x/../../ESCAPED", "1/2", "1\\2",   # other folders
+    "1:hidden",                                              # NTFS alternate data stream
+    "1?", "1*", "1|2", "<1>", '"1"', "1\n2", "1\x7f",         # not valid on Windows
+    "RN.1",                                                  # P + RN.1 = the device PRN
+    "a" * 260,
+])
+def test_label_that_is_no_file_name_stops_before_writing(run, session, tmp_path, capsys, label):
+    (session / "synthetic.asw").write_bytes(syn.build_asw(labels={"S1.SP3": label}))
+    before = digest(tmp_path)
+    r = run()
+    assert r.code == 2
+    assert digest(tmp_path) == before                         # nothing written, inside or outside
+    out = capsys.readouterr().out
+    assert "FATAL" in out and repr(label)[:40] in out and "S1.SP3" in out
+
+
+@pytest.mark.parametrize("label", ["1", "12.5", "A-3 (rim)", "..", "a_b,c;d"])
+def test_ordinary_labels_still_work(run, session, label):
+    (session / "synthetic.asw").write_bytes(syn.build_asw(labels={"S1.SP3": label}))
+    r = run()
+    assert r.code == 0
+    assert (r.out / f"P{label}_S1.msa").stat().st_size > 0 and (r.out / f"P{label}_S1.csv").stat().st_size > 0
+
+
+@pytest.mark.parametrize("labels", [None, {"S1.SP3": "A"}])
+def test_two_points_with_one_output_file_stop_before_writing(run, session, tmp_path, capsys, labels):
+    (session / "synthetic.asw").write_bytes(syn.build_asw(files=("S1.SP3", "S1.SP3", "S2.SP3"), labels=labels))
+    before = digest(tmp_path)
+    assert run().code == 2
+    assert digest(tmp_path) == before and "same output file" in capsys.readouterr().out
+
+
+def test_output_path_accepts_only_files_directly_in_the_folder(tmp_path):
+    assert ex.output_path(tmp_path, "P001_S1.msa") == tmp_path / "P001_S1.msa"
+    for name in ("", ".", "..", "../x", "..\\x", "a/b", "C:x", "con", "NUL.txt", "lpt1.tif", "a.", "a "):
+        with pytest.raises(ex.OutputNameError):
+            ex.output_path(tmp_path, name)
+
+
+def test_output_path_refuses_a_link_out_of_the_folder(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    try:
+        (out / "P001_S1.msa").symlink_to(tmp_path / "elsewhere.msa")
+    except OSError:
+        pytest.skip("no permission to create symbolic links")
+    with pytest.raises(ex.OutputNameError):
+        ex.output_path(out, "P001_S1.msa")
+
+
 @pytest.mark.parametrize("text", [
     "not json", "[]", "{}", '{"schema": "other/1"}',
     '{"schema": "jeol-sp3-export/expect/1", "typo": 1}',

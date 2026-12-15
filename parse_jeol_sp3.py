@@ -27,7 +27,8 @@ reported as SKIPPED, never as PASS.
 
 Exit code: 0 = every mandatory check passed, 1 = at least one check failed,
 2 = an input could not be decoded safely (unknown tag/marker; offset + hex shown),
-a required record or file is missing, or the expectations file is invalid.
+a required record or file is missing, a point label cannot be used in a file
+name, or the expectations file is invalid.
 
 License
 -------
@@ -69,7 +70,8 @@ import rsciio.jeol
 import rsciio.msa
 from rsciio.jeol import _api as jeol_api
 
-SCRIPT_VERSION = "1.1.0"
+SCRIPT_VERSION = "1.1.1"
+DIFF_NAME = "rsciio_parsejeol_value_node_fix.diff"
 TESTED_RSCIIO = "0.16.0"
 EXPECT_SCHEMA = "jeol-sp3-export/expect/1"
 
@@ -389,6 +391,36 @@ TLV_TYPES = {
 # codes actually seen (and cross-checked against rsciio) in real instrument
 # files; any other code is decoded only if listed above and is reported.
 VERIFIED_TYPE_CODES = {0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12}
+
+
+class OutputNameError(Exception):
+    pass
+
+
+WINDOWS_DEVICES = {"CON", "PRN", "AUX", "NUL", *(f"{d}{i}" for d in ("COM", "LPT") for i in range(1, 10))}
+
+
+def output_path(out_dir: Path, name: str) -> Path:
+    """Path of an output file directly inside out_dir, or OutputNameError.
+
+    Parts of the names come from the input files (point labels are free text), so
+    a name must be a plain file name on Windows, Linux and macOS alike: no path
+    separators, no ':' (drive or NTFS alternate data stream), no device names.
+    An existing link that leads out of out_dir is refused too.
+    """
+    bad = sorted({c for c in name if c in '<>:"/\\|?*' or ord(c) < 32 or ord(c) == 127})
+    if bad:
+        raise OutputNameError("contains " + " ".join(repr(c) for c in bad))
+    if not name or name[-1] in ". ":
+        raise OutputNameError("is empty or ends with a dot or a space")
+    if name.split(".")[0].rstrip().upper() in WINDOWS_DEVICES:
+        raise OutputNameError("is a Windows device name")
+    if len(name.encode("utf-8", "surrogatepass")) > 255:
+        raise OutputNameError("is longer than 255 bytes")
+    path = out_dir / name
+    if path.resolve().parent != out_dir.resolve():
+        raise OutputNameError("leads out of the output folder")
+    return path
 
 
 class TLVFormatError(Exception):
@@ -1202,6 +1234,29 @@ def run(argv=None) -> int:
             "offset_from_centre_um": [(mx - centre[0]) * 1e3, (my - centre[1]) * 1e3],
         })
 
+    # Every output name is checked before the first file is written: labels and
+    # file names come from the .asw file and must not choose where output goes.
+    img_path = resolve_ref(image_item["Filename"])
+    for pt in points:
+        fname = pt["path"].name
+        pt["outputs"] = {"tree": f"tree_{fname}.json", "stem": f"P{pt['memo']}_{Path(fname).stem}"}
+    planned = [(n, "fixed name") for n in (DIFF_NAME, "metadata.json", "report.txt")]
+    planned += [(f"tree_{asw_path.name}.json", f"project file {asw_path.name!r}"),
+                (f"{img_path.stem}.tif", f"image {img_path.name!r}")]
+    for pt in points:
+        src = f"point label {pt['memo']!r} of {pt['path'].name!r}"
+        planned += [(pt["outputs"]["tree"], src), *((pt["outputs"]["stem"] + ext, src) for ext in (".msa", ".csv"))]
+    seen: dict[str, str] = {}
+    for name, src in planned:
+        try:
+            output_path(out_dir, name)
+            if name.casefold() in seen:
+                raise OutputNameError(f"is the same output file as for {seen[name.casefold()]}")
+        except OutputNameError as e:
+            log(f"FATAL: {asw_path.name}: cannot export {src}: the output name {name!r} {e}. Nothing was written.")
+            return 2
+        seen[name.casefold()] = src
+
     # point markers rendered by the vendor software in a report image (independent
     # check; which image and its tolerances come from the expectations file)
     marker_rows = []
@@ -1261,7 +1316,6 @@ def run(argv=None) -> int:
            "JPG marker px"], rows, right=set(range(2, 12)))
 
     # ------------------------------------------------------------------ image
-    img_path = resolve_ref(image_item["Filename"])
     section(f"B. {image_item.get('Memo', '')} image ({img_path.name}) and scale bar")
     grey, bmp_info = read_bmp8(img_path)
     with Image.open(img_path) as im:
@@ -1281,7 +1335,7 @@ def run(argv=None) -> int:
     C.add(G, ".asw 2003Position extent == BMP size", f"{width_px} x {height_px}",
           f"{grey.shape[1]} x {grey.shape[0]}", (width_px, height_px) == (grey.shape[1], grey.shape[0]))
 
-    tif_path = out_dir / f"{img_path.stem}.tif"
+    tif_path = output_path(out_dir, f"{img_path.stem}.tif")
     px_per_cm = round(1e4 / um_per_px, 6)
     desc = json.dumps({"source": image_item["Filename"].replace("\\", "/").lstrip("/"),
                        "source_sha256": sha256_bytes(img_path.read_bytes()),
@@ -1339,8 +1393,9 @@ def run(argv=None) -> int:
     section("C. Point spectra (.SP3) - strict TLV parser, rsciio diagnostics, exports")
     patched_parsejeol = build_patched_parsejeol()
     diff_text = patch_diff()
-    (out_dir / "rsciio_parsejeol_value_node_fix.diff").write_text(diff_text, encoding="utf-8", newline="\n")
-    written += [tif_path, out_dir / "rsciio_parsejeol_value_node_fix.diff"]
+    diff_path = output_path(out_dir, DIFF_NAME)
+    diff_path.write_text(diff_text, encoding="utf-8", newline="\n")
+    written += [tif_path, diff_path]
     log(f"rsciio.jeol extension_to_reader_mapping: {sorted(jeol_api.extension_to_reader_mapping)}")
     log(f"rsciio.jeol.file_reader({asw_path.name!r}) -> {len(rsciio.jeol.file_reader(str(asw_path)))} signals "
         "(.bmp and .sp3 references are skipped)")
@@ -1389,7 +1444,7 @@ def run(argv=None) -> int:
         C.add(G, f"{fname}: every string re-encodes to its raw bytes", "0 failures", f"{len(bad_str)} failures",
               not bad_str, ", ".join(bad_str[:3]))
         tree_json = node_to_json(root)
-        tree_path = out_dir / f"tree_{fname}.json"
+        tree_path = output_path(out_dir, pt["outputs"]["tree"])
         tree_path.write_text(json.dumps(tree_json, ensure_ascii=False, allow_nan=False), encoding="utf-8")
         written.append(tree_path)
         rebuilt = json_to_bytes(json.loads(tree_path.read_text(encoding="utf-8")))
@@ -1755,9 +1810,9 @@ def run(argv=None) -> int:
     for s in spectra:
         pt, sp = s["pt"], s["sp"]
         coef_a, coef_b = s["coef"]
-        stem = f"P{pt['memo']}_{Path(s['fname']).stem}"
+        stem = pt["outputs"]["stem"]
         energy = coef_a * np.arange(s["counts"].size) + coef_b
-        msa_path, csv_path = out_dir / f"{stem}.msa", out_dir / f"{stem}.csv"
+        msa_path, csv_path = output_path(out_dir, f"{stem}.msa"), output_path(out_dir, f"{stem}.csv")
         c_dt = s["created"]
         dpar = sp["detector_params"]
         write_msa(msa_path, s["counts"], coef_a, coef_b, {
@@ -1800,7 +1855,7 @@ def run(argv=None) -> int:
     # ------------------------------------------------------------------ parser integrity summary
     section("7. Parser integrity and rosettasciio diagnostics")
     C.show("P. parser integrity")
-    log(f"  minimal fix proposal written to {out_dir / 'rsciio_parsejeol_value_node_fix.diff'}")
+    log(f"  minimal fix proposal written to {diff_path}")
 
     # ------------------------------------------------------------------ metadata.json + read-only proof
     after = snapshot(in_dir)
@@ -1850,7 +1905,7 @@ def run(argv=None) -> int:
         "scale_bar": {"file": "pnu.bmp", "label": imgtxt.get("SM_MICRON_MARKER"), "label_um": bar_um,
                       **(bar or {}), "expected_px": (bar_um / um_per_px) if bar_um else None,
                       "um_per_px_from_bar": (bar_um / bar["length_px"]) if bar and bar_um else None},
-        "points": [{k: v for k, v in p.items() if k != "path"} for p in points],
+        "points": [{k: v for k, v in p.items() if k not in ("path", "outputs")} for p in points],
         "img_txt": imgtxt,
         "expectations": None if expect is None else {
             "schema": expect["schema"], "file": expect["_file"], "sha256": expect["_sha256"],
@@ -1859,17 +1914,18 @@ def run(argv=None) -> int:
         "rsciio_diagnostics": {
             "extension_to_reader_mapping": sorted(jeol_api.extension_to_reader_mapping),
             "per_file": {s["fname"]: s["rsciio"] for s in spectra},
-            "proposed_fix": "rsciio_parsejeol_value_node_fix.diff",
+            "proposed_fix": DIFF_NAME,
         },
         "validation": [c.__dict__ for c in C.items],
     })
-    (out_dir / f"tree_{asw_path.name}.json").write_text(
-        json.dumps(node_to_json(asw_root), ensure_ascii=False, allow_nan=False), encoding="utf-8")
-    meta["outputs_sha256"][f"tree_{asw_path.name}.json"] = sha256_file(out_dir / f"tree_{asw_path.name}.json")
-    (out_dir / "metadata.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1, allow_nan=False,
-                                                      default=lambda o: o.item() if hasattr(o, "item") else str(o)),
-                                           encoding="utf-8")
-    back = json.loads((out_dir / "metadata.json").read_text(encoding="utf-8"))
+    asw_tree_path = output_path(out_dir, f"tree_{asw_path.name}.json")
+    asw_tree_path.write_text(json.dumps(node_to_json(asw_root), ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    meta["outputs_sha256"][asw_tree_path.name] = sha256_file(asw_tree_path)
+    meta_path = output_path(out_dir, "metadata.json")
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1, allow_nan=False,
+                                    default=lambda o: o.item() if hasattr(o, "item") else str(o)),
+                         encoding="utf-8")
+    back = json.loads(meta_path.read_text(encoding="utf-8"))
     C.add("R. read-only", "metadata.json parses back", "valid JSON", f"{len(back['spectra'])} spectra",
           len(back["spectra"]) == len(points))
 
@@ -1896,7 +1952,7 @@ def run(argv=None) -> int:
         log(f"RESULT: OK - no mandatory check failed ({n_pass} passed, {n_warn} warning(s), "
             f"{n_skip} skipped, see above).")
         rc = 0
-    (out_dir / "report.txt").write_text("\n".join(LOG) + "\n", encoding="utf-8")
+    output_path(out_dir, "report.txt").write_text("\n".join(LOG) + "\n", encoding="utf-8")
     return rc
 
 

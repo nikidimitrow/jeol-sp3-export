@@ -136,7 +136,8 @@ def position_mm(units):
     return [ORIGIN[0] + units[0] * FOV_W / GRID[0], ORIGIN[1] + units[1] * FOV_H / GRID[1]]
 
 
-def build_asw(files=tuple(SPECTRA), fov_w=FOV_W, image_ref="\\SampleA\\ViewA\\image.BMP"):
+def build_asw(files=tuple(SPECTRA), fov_w=FOV_W, image_ref="\\SampleA\\ViewA\\image.BMP", labels=None):
+    """labels: {file: point label} to use instead of the ones in SPECTRA."""
     def item(i, memo, mm, keyword, units, filename):
         return rec(str(i), children=[
             rec("Memo", STR, memo), rec("PositionMM", F32_ARR, mm), rec("Keyword", STR, keyword),
@@ -144,6 +145,7 @@ def build_asw(files=tuple(SPECTRA), fov_w=FOV_W, image_ref="\\SampleA\\ViewA\\im
     items = [item(0, "SEI", [*ORIGIN, ORIGIN[0] + FOV_W, ORIGIN[1] + FOV_H], "BMP,", [0, 0, WIDTH, HEIGHT], image_ref)]
     for i, f in enumerate(files, 1):
         memo, units, _, _ = SPECTRA[f]
+        memo = (labels or {}).get(f, memo)
         items.append(item(i, memo, position_mm(units) * 2, "EDS,", [*units, *units], f"\\SampleA\\ViewA\\{f}"))
     centre = [ORIGIN[0] + FOV_W / 2, ORIGIN[1] + FOV_H / 2]
     view = rec("0", children=[
