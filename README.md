@@ -12,6 +12,8 @@ file contains something it does not understand, instead of guessing.
   [Reading JEOL JED-2300 `.SP3` EDS spectra](https://huggingface.co/datasets/nikidimitrow/jeol-sp3-synthetic)
 - The rosettasciio bug this works around, and the proposed fix:
   [hyperspy/rosettasciio#501](https://github.com/hyperspy/rosettasciio/issues/501)
+- A reader for the exported files that shares no code with this program (Rust, Apache-2.0):
+  [semeds-core](https://github.com/nikidimitrow/semeds-core)
 
 ## Use
 
