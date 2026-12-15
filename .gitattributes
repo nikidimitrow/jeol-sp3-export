@@ -1,0 +1,6 @@
+* text=auto eol=lf
+# Compared byte for byte with the generated diff.
+patches/*.diff -text
+*.SP3 -text
+*.asw -text
+*.msa -text

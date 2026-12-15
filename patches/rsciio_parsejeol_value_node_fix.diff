@@ -1,0 +1,18 @@
+--- a/rsciio/jeol/_api.py
++++ b/rsciio/jeol/_api.py
+@@ -743,6 +743,15 @@
+                 # next 4 bytes are ascii character and are units (mag)
+                 # last 12 byes are again unclear
+             else:
++                if not isinstance(tmp_dict[kwrd], dict):
++                    # JED2003spc (.SP3): a record may carry a value AND own
++                    # child records (e.g. Match/<El> = Z, Quant/<El>,
++                    # DigData -> Weight): keep the value under "value".
++                    _pos = fd.tell()
++                    _has_children = fd.read(1) == b"\x01"
++                    fd.seek(_pos)
++                    if _has_children:
++                        tmp_dict[kwrd] = {"value": tmp_dict[kwrd]}
+                 tmp_dict = tmp_dict[kwrd]
+         else:
+             if len(tmp_list) != 0:
