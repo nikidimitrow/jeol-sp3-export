@@ -351,3 +351,22 @@ def test_invalid_expectations_exit_2(run, text):
 
 def test_missing_expectations_file_exits_2(session, tmp_path):
     assert ex.main(["--input", str(session), "--out", str(tmp_path / "o"), "--expect", str(tmp_path / "no.json")]) == 2
+
+
+def test_label_peak_prefers_strong_pair_sum_peak_and_labels_sb():
+    # Synthetic pyrite-like strong peaks: S Ka (2.311), Fe Ka (6.398), Fe La (0.704)
+    peaks = [
+        {"E_keV": 2.311, "net_height": 180000.0},
+        {"E_keV": 6.398, "net_height": 36000.0},
+        {"E_keV": 0.704, "net_height": 18000.0},
+        {"E_keV": 7.052, "net_height": 4800.0},
+    ]
+    # Weak pile-up S Ka + Fe La (3.015 keV) is 29 eV from Ag La (2.984) -> must be sum peak
+    assert ex.label_peak(3.013, peaks, net_height=400.0) == "sum peak"
+    # Weak pile-up S Ka + S Ka (4.622 keV) -> sum peak rather than Fe Ka escape (4.664)
+    assert ex.label_peak(4.622, peaks, net_height=1100.0) == "sum peak"
+    # A real strong Ag La peak is not 10x weaker than two parents -> stays Ag La
+    assert ex.label_peak(2.988, [{"E_keV": 2.988, "net_height": 67000.0}, *peaks], net_height=67000.0) == "Ag La"
+    # Antimony L lines are in the library
+    assert ex.label_peak(3.604, peaks, net_height=1500.0) == "Sb La"
+    assert ex.label_peak(3.843, peaks, net_height=400.0) == "Sb Lb1"
