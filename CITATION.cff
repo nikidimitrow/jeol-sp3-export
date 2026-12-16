@@ -14,7 +14,7 @@ authors:
   - family-names: "Dimitrow"
     given-names: "Nikolay"
     alias: "nikidimitrow"
-    # orcid: "https://orcid.org/0000-0000-0000-0000"
+    orcid: "https://orcid.org/0009-0007-4624-1087"
 repository-code: "https://github.com/nikidimitrow/jeol-sp3-export"
 url: "https://huggingface.co/spaces/nikidimitrow/jeol-sp3-export"
 license: GPL-3.0-or-later
