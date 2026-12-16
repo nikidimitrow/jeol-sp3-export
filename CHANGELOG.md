@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.3 (2026-12-16)
+
+- Weak pile-up peaks whose energy matches the sum of two much stronger peaks (at least 10× stronger, including K+L
+  pairs such as S Kα + Fe Lα at 3.013 keV) closer than any line in the label library are now labeled `sum peak`
+  instead of a nearby element line (such as `Ag La` at 2.984 keV).
+- Added unambiguous light and ore-mineral lines (`Na Ka`, `Mg Ka`, `K Ka`, `Sn La`, `Sb La`, `Sb Lb1`, `Sb Lb2`,
+  `Sb Lg1`, `Te La`) to the peak-label library (`LINE_LIBRARY`).
+- Added `CITATION.cff` (CFF 1.2.0) for GitHub citation support and Zenodo archiving, validated in CI.
+- Exported spectra, images and record trees are unchanged, apart from the version string and peak labels in
+  `metadata.json` / `report.txt`.
+
 ## 1.1.2 (2026-12-15)
 
 - A point label, view, project, operator, instrument, folder or file name with characters outside ASCII (for example

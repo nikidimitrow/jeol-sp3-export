@@ -70,7 +70,7 @@ import rsciio.jeol
 import rsciio.msa
 from rsciio.jeol import _api as jeol_api
 
-SCRIPT_VERSION = "1.1.2"
+SCRIPT_VERSION = "1.1.3"
 DIFF_NAME = "rsciio_parsejeol_value_node_fix.diff"
 TESTED_RSCIIO = "0.16.0"
 EXPECT_SCHEMA = "jeol-sp3-export/expect/1"

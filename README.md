@@ -17,6 +17,8 @@ computer for data you may not share.
 
 - Format description, with a small synthetic `.SP3` file and its generator:
   [Reading JEOL JED-2300 `.SP3` EDS spectra](https://huggingface.co/datasets/nikidimitrow/jeol-sp3-synthetic)
+- Hugging Face collection grouping the format notes and browser converter:
+  [JEOL SEM-EDS (.SP3)](https://hf.co/collections/nikidimitrow/jeol-sem-eds-sp3)
 - The rosettasciio bug this works around, and the proposed fix:
   [hyperspy/rosettasciio#501](https://github.com/hyperspy/rosettasciio/issues/501)
 - A reader for the exported files that shares no code with this program (Rust, Apache-2.0):

@@ -370,3 +370,8 @@ def test_label_peak_prefers_strong_pair_sum_peak_and_labels_sb():
     # Antimony L lines are in the library
     assert ex.label_peak(3.604, peaks, net_height=1500.0) == "Sb La"
     assert ex.label_peak(3.843, peaks, net_height=400.0) == "Sb Lb1"
+
+
+def test_citation_version_matches_script():
+    text = (Path(__file__).resolve().parents[1] / "CITATION.cff").read_text(encoding="utf-8")
+    assert f'version: "{ex.SCRIPT_VERSION}"' in text
