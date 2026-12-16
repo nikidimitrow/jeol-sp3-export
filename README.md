@@ -1,5 +1,7 @@
 # jeol-sp3-export
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25277275.svg)](https://doi.org/10.5281/zenodo.25277275)
+
 Lossless, validating exporter for JEOL SEM-EDS sessions recorded with Analysis Station (JED-2300,
 "2003" record layout): one `.asw` project with its `.SP3` point spectra and `.BMP` image.
 

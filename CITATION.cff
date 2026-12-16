@@ -34,4 +34,4 @@ identifiers:
     value: "https://hf.co/collections/nikidimitrow/jeol-sem-eds-sp3"
     description: "JEOL SEM-EDS (.SP3) collection on Hugging Face"
 # After the first Zenodo release, add the permanent Concept DOI below:
-# doi: "10.5281/zenodo.XXXXXXX"
+doi: "10.5281/zenodo.25277275"
