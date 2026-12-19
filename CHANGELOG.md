@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.1.4 (2026-12-19)
+
+- **Oxide quantification mode support:** When a JEOL `.SP3` file is saved in oxide mode (`Quant/<El>/ChemWeight == 0`,
+  actual mass % in `Quant/<El>/Formula` and `Quant/<El>/Weight`), the exporter now extracts non-zero oxide values into
+  `jeol_quant_mass_pct`, records `jeol_quant_mode` (`"element"`, `"oxide"`, or `"none"`), and preserves the full table
+  in `jeol_quant_oxide_mass_pct`. Element-mode sessions are unchanged.
+- **Scale bar validation against stale `img.txt` labels:** If `img.txt` `$$SM_MICRON_MARKER` is stale while the
+  rendered `pnu.bmp` bar matches a standard JEOL 1-2-5 bar length (`0.1–2000 µm`) against `.asw` `um_per_px` within
+  `±1.0 px`, the scale check passes, records `inferred_bar_um`, and reports the stale `img.txt` label as a non-mandatory
+  `WARN`. Genuinely wrong or corrupted scale bars still fail.
+- **Polling-average `CountRate` and `DeadTime` checks:** Compares `sum/LiveTime` against the acquisition mean
+  `CountRateSum/CountRateNum` (`±10%` mandatory bound, `>2%` non-mandatory `WARN`) and `1 - LiveTime/RealTime` against
+  `DeadTimeSum/DeadTimeNum` (`<2%` mandatory, `>=1%` non-mandatory `WARN`), avoiding false failures from instantaneous
+  final-poll drift.
+- **`2003Position` float32 scan-grid slope tolerance:** Relaxes the unit-slope check from `0.01` to `0.25` units/FOV
+  while keeping the strict `0.1 µm` physical residual check, eliminating false failures from IEEE-754 float32 truncation
+  on closely spaced analysis points.
+- Added 3 unit tests covering oxide quantification mode, moderate count-rate drift warnings, and stale `img.txt` scale
+  bar labels.
+
 ## 1.1.3 (2026-12-16)
 
 - Weak pile-up peaks whose energy matches the sum of two much stronger peaks (at least 10× stronger, including K+L

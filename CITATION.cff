@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata below."
 type: software
 title: "jeol-sp3-export: Lossless, validating exporter for JEOL SEM-EDS (.asw/.SP3) sessions"
-version: "1.1.3"
-date-released: "2026-12-16"
+version: "1.1.4"
+date-released: "2026-12-19"
 abstract: >-
   Lossless, validating exporter for JEOL Analysis Station SEM-EDS sessions
   (JED-2300, "2003" record layout: .asw project, .SP3 point spectra, and .BMP

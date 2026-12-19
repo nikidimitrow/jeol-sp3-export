@@ -157,13 +157,40 @@ def test_vendor_peak_position(run, session, shift, code):
 
 
 @pytest.mark.parametrize("kw, row", [
-    ({"rate_factor": 1.03}, "S1.SP3: sum/LiveTime vs CountRate"),
+    ({"rate_factor": 1.15}, "S1.SP3: sum/LiveTime vs CountRate"),
     ({"voltage": 14.0}, "Voltage [kV]: .SP3 == .asw == img.txt"),
 ])
 def test_internal_inconsistency_fails_without_expectations(run, session, kw, row):
     replace_sp3(session, **kw)
     r = run()
     assert r.code == 1 and r.names("FAIL") == [row]
+
+
+def test_moderate_countrate_drift_warns_not_fails(run, session):
+    replace_sp3(session, rate_factor=1.03)
+    r = run()
+    assert r.code == 0 and r.names("FAIL") == []
+    assert "S1.SP3: sum/LiveTime vs CountRate (>2 % drift)" in r.names("WARN")
+
+
+def test_oxide_quantification_mode(run, session):
+    replace_sp3(session, oxide_mode=True)
+    r = run()
+    assert r.code == 0 and r.names("FAIL") == []
+    sp1 = r.meta["spectra"]["S1.SP3"]
+    assert sp1["jeol_quant_mode"] == "oxide"
+    assert sp1["jeol_quant_mass_pct"] == pytest.approx({"VO": 63.601, "CuO": 36.401})
+    assert sp1["jeol_quant_oxide_mass_pct"]["O"] == 0.0
+
+
+def test_stale_img_txt_micron_marker_warns_when_pnu_matches_standard_bar(run, session):
+    # Replace pnu.bmp bar with an exact 50 um bar (50 / (240/642) = 133.75 -> 134 px) while img.txt stays 30 um
+    (session / "pnu.bmp").write_bytes(syn.build_bmp(syn.WIDTH, 24, lambda x, y: 255 if 10 <= x < 144 and y == 12 else 0))
+    r = run()
+    assert r.code == 0 and r.names("FAIL") == []
+    assert any("scale bar 50 um in pnu.bmp vs .asw um/px" in n for n in r.names("PASS"))
+    assert any("img.txt vs pnu.bmp" in n for n in r.names("WARN"))
+    assert r.meta["scale_bar"]["inferred_bar_um"] == 50.0
 
 
 def test_wrong_field_of_view_fails(run, session):
